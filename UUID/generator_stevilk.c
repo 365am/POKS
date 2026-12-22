@@ -20,6 +20,21 @@ uint32_t crc32(const unsigned char *data, size_t length) {
     return crc ^ UINT32_MAX;
 }
 
+// Prebere 16 naključnih bajtov in nastavi UUID različico 4 ter varianto.
+int generate_uuid(FILE *random_source, unsigned char uuid[16]) {
+    if (fread(uuid, 1, 16, random_source) != 16) {
+        return 0;
+    }
+    // V šestem bajtu nastavi bite, ki označujejo UUID različice 4. 
+    // Maska 0x0f ohrani spodnje štiri bite, 0x40 pa nastavi zgornje bite na različico 4.
+    uuid[6] = (unsigned char)((uuid[6] & 0x0fU) | 0x40U);
+    // V osmem bajtu nastavi bite UUID-jeve variante. 
+    // Maska 0x3f ohrani spodnjih šest bitov, 0x80 pa nastavi zahtevano varianto.
+    uuid[8] = (unsigned char)((uuid[8] & 0x3fU) | 0x80U);
+    return 1;
+}
+
+#ifndef GENERATOR_STEVILK_NO_MAIN
 int main(void) {
     // Odpri /dev/urandom za branje naključnih podatkov
     FILE *random_source = fopen("/dev/urandom", "rb");      // rb -> read binary mode     
@@ -32,17 +47,11 @@ int main(void) {
         char uuid_str[37];      // 36 znakov + 1 za null terminator
         char serial[46];    // 8 znakov za sekvenco + 1 za '-' + 36 znakov za UUID + 1 za null terminator
 
-        if (fread(uuid, 1, sizeof uuid, random_source) != sizeof uuid) {
+        if (!generate_uuid(random_source, uuid)) {
             printf("Napaka pri branju nakljucnih podatkov.\n");
             fclose(random_source);
             return 1;
         }
-        // V šestem bajtu nastavi bite, ki označujejo UUID različice 4. 
-        // Maska 0x0f ohrani spodnje štiri bite, 0x40 pa nastavi zgornje bite na različico 4.
-        uuid[6] = (unsigned char)((uuid[6] & 0x0fU) | 0x40U);
-        // V osmem bajtu nastavi bite UUID-jeve variante. 
-        // Maska 0x3f ohrani spodnjih šest bitov, 0x80 pa nastavi zahtevano varianto.
-        uuid[8] = (unsigned char)((uuid[8] & 0x3fU) | 0x80U);
         
         // Formatiranje UUID v standardni zapis z vezaji: 8-4-4-4-12
         // %02x -> format za izpis dveh števk v šestnajstiški obliki
@@ -64,3 +73,4 @@ int main(void) {
     fclose(random_source);
     return 0;
 }
+#endif
